@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,13 +7,18 @@ import {
   Lightbulb,
   RotateCcw,
   Search,
+  Shuffle,
   Sparkles,
   XCircle,
 } from 'lucide-react';
-import { QUESTION_BANK } from '../data/questions';
+import { DEPARTMENT_MAP, DOMAIN_TOPIC_MAPPING } from '../../shared/departments';
+import { selectRandomQuestions } from '../data/questions';
 import { APTITUDE_TOPICS, TOPIC_MAP } from '../data/topics';
 import type {
-  AptitudeQuestion,
+  AppSection,
+  BankQuestion,
+  DepartmentId,
+  DifficultyLevel,
   QuestionAttempt,
   TopicId,
   TopicPerformanceStat,
@@ -22,26 +27,40 @@ import type {
 interface TopicExplorerProps {
   initialTopicId?: TopicId | null;
   topicStats: TopicPerformanceStat[];
+  approvedBank: BankQuestion[];
+  recentAttemptedIds: Set<string>;
+  departmentId: DepartmentId;
+  preferredDomain: string;
   onRecordAttempt: (attempt: Omit<QuestionAttempt, 'id' | 'timestamp'>) => void;
   onInvestigateMistake: (attempt: Omit<QuestionAttempt, 'id' | 'timestamp'>) => void;
   onAskAiAboutQuestion: (questionText: string) => void;
+  onNavigate: (section: AppSection, topicId?: TopicId) => void;
 }
 
 type TopicTab = 'concepts' | 'examples' | 'practice';
+type TopicScope = 'domain' | 'department' | 'all';
 
 export const TopicExplorer: React.FC<TopicExplorerProps> = ({
   initialTopicId,
   topicStats,
+  approvedBank,
+  recentAttemptedIds,
+  departmentId,
+  preferredDomain,
   onRecordAttempt,
   onInvestigateMistake,
   onAskAiAboutQuestion,
+  onNavigate,
 }) => {
   const [selectedTopicId, setSelectedTopicId] = useState<TopicId | null>(initialTopicId ?? null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [topicScope, setTopicScope] = useState<TopicScope>('department');
   const [activeTab, setActiveTab] = useState<TopicTab>('concepts');
+  const [difficultyFilter, setDifficultyFilter] = useState<DifficultyLevel | 'All'>('All');
 
-  // Module 5: Q&A session state (non-repeating queue)
-  const [sessionQuestions, setSessionQuestions] = useState<AptitudeQuestion[]>([]);
+  // Module 5: Random non-repeating Q&A session state
+  const [sessionQuestions, setSessionQuestions] = useState<BankQuestion[]>([]);
+  const [exhaustedUnseen, setExhaustedUnseen] = useState(false);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -56,6 +75,12 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
   > | null>(null);
 
   const questionStartRef = useRef<number>(Date.now());
+  const department = DEPARTMENT_MAP[departmentId] ?? DEPARTMENT_MAP['cs-it'];
+  const domainTopicSet = useMemo(
+    () => new Set(DOMAIN_TOPIC_MAPPING[preferredDomain] ?? department.topicIds),
+    [preferredDomain, department.topicIds]
+  );
+  const deptTopicSet = useMemo(() => new Set(department.topicIds), [department.topicIds]);
 
   useEffect(() => {
     if (initialTopicId) {
@@ -64,70 +89,132 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
     }
   }, [initialTopicId]);
 
-  const startPracticeSession = (topicId: TopicId) => {
-    const pool = QUESTION_BANK.filter((q) => q.topicId === topicId);
-    // Shuffle once so questions do not repeat within the session
-    const shuffled = [...pool].sort(() => Math.random() - 0.5);
-    setSessionQuestions(shuffled);
-    setCurrentIdx(0);
-    setSelectedOption(null);
-    setSubmitted(false);
-    setSessionResults({ correct: 0, total: 0 });
-    setSessionFinished(false);
-    setLastAttemptRecord(null);
-    questionStartRef.current = Date.now();
-  };
+  const startPracticeSession = useCallback(
+    (
+      topicId: TopicId,
+      difficulty: DifficultyLevel | 'All' = difficultyFilter,
+      allowFallbackToSeen = false
+    ) => {
+      const picked = selectRandomQuestions({
+        bank: approvedBank,
+        topicIds: [topicId],
+        difficulty,
+        count: 15,
+        recentAttemptedIds,
+        allowFallbackToSeen,
+      });
+
+      setSessionQuestions(picked.questions);
+      setExhaustedUnseen(picked.exhaustedUnseen && !allowFallbackToSeen);
+      setCurrentIdx(0);
+      setSelectedOption(null);
+      setSubmitted(false);
+      setSessionResults({ correct: 0, total: 0 });
+      setSessionFinished(false);
+      setLastAttemptRecord(null);
+      questionStartRef.current = Date.now();
+    },
+    [approvedBank, difficultyFilter, recentAttemptedIds]
+  );
 
   useEffect(() => {
     if (selectedTopicId) {
-      startPracticeSession(selectedTopicId);
+      startPracticeSession(selectedTopicId, difficultyFilter, false);
     }
-  }, [selectedTopicId]);
+    // Only restart automatically when topic or difficulty changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTopicId, difficultyFilter]);
 
   const statsById = useMemo(
     () => Object.fromEntries(topicStats.map((s) => [s.topicId, s])),
     [topicStats]
   );
 
-  const filteredTopics = useMemo(() => {
+  const visibleTopics = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return APTITUDE_TOPICS;
-    return APTITUDE_TOPICS.filter(
-      (t) =>
+    return APTITUDE_TOPICS.filter((t) => {
+      if (topicScope === 'domain' && !domainTopicSet.has(t.id)) return false;
+      if (topicScope === 'department' && !deptTopicSet.has(t.id)) return false;
+      if (!q) return true;
+      return (
         t.title.toLowerCase().includes(q) ||
-        t.summary.toLowerCase().includes(q)
-    );
-  }, [searchQuery]);
+        t.summary.toLowerCase().includes(q) ||
+        t.category.toLowerCase().includes(q)
+      );
+    });
+  }, [searchQuery, topicScope, domainTopicSet, deptTopicSet]);
 
   if (!selectedTopicId) {
     return (
       <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
+            <p className="text-xs font-semibold text-violet-700 mb-1">
+              {department.name} · {preferredDomain}
+            </p>
             <h1 className="font-display text-2xl font-bold text-slate-900">
-              Aptitude Topics &amp; Concept Library
+              Aptitude Topics &amp; Question Bank
             </h1>
             <p className="text-sm text-slate-600 mt-1">
-              Select any of the 12 core placement topics to review concepts, formulas, examples, and practice questions.
+              Explore concepts, formulas, worked examples, and randomised non-repeating practice sets.
             </p>
           </div>
 
-          <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search topics..."
-              className="w-full pl-9 pr-4 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
-            />
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setTopicScope('domain')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+                  topicScope === 'domain'
+                    ? 'bg-white text-blue-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                My Domain
+              </button>
+              <button
+                type="button"
+                onClick={() => setTopicScope('department')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+                  topicScope === 'department'
+                    ? 'bg-white text-blue-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                My Department
+              </button>
+              <button
+                type="button"
+                onClick={() => setTopicScope('all')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+                  topicScope === 'all'
+                    ? 'bg-white text-blue-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                All {APTITUDE_TOPICS.length} Topics
+              </button>
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search topics..."
+                className="w-full pl-9 pr-4 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filteredTopics.map((topic, index) => {
+          {visibleTopics.map((topic, index) => {
             const stat = statsById[topic.id];
-            const qCount = QUESTION_BANK.filter((q) => q.topicId === topic.id).length;
+            const topicQs = approvedBank.filter((q) => q.topicId === topic.id);
+            const unseenCount = topicQs.filter((q) => !recentAttemptedIds.has(q.id)).length;
 
             return (
               <div
@@ -137,21 +224,24 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
                 <div>
                   <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
                     <span className="font-mono tabular-nums">
-                      {String(index + 1).padStart(2, '0')}. {topic.placementWeight} Weight
+                      {String(index + 1).padStart(2, '0')}. {topic.category}
                     </span>
-                    <span className="tabular-nums">
-                      {stat && stat.attempted > 0
-                        ? `${stat.accuracy}% accuracy · ${stat.attempted} solved`
-                        : `${qCount} practice Qs`}
+                    <span className="tabular-nums font-medium text-blue-700">
+                      {unseenCount}/{topicQs.length} unseen
                     </span>
                   </div>
 
                   <h2 className="font-display text-lg font-semibold text-slate-900 mb-1.5">
                     {topic.title}
                   </h2>
-                  <p className="text-sm text-slate-600 leading-relaxed mb-4">
+                  <p className="text-sm text-slate-600 leading-relaxed mb-3">
                     {topic.summary}
                   </p>
+                  {stat && stat.attempted > 0 && (
+                    <p className="text-xs font-medium text-slate-600 mb-3 tabular-nums">
+                      Your score: <strong className="text-slate-900">{stat.accuracy}%</strong> ({stat.correct}/{stat.attempted} solved)
+                    </p>
+                  )}
                 </div>
 
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
@@ -171,8 +261,8 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
                     }}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <span>Practice Qs</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <Shuffle className="w-3.5 h-3.5" />
+                    <span>Random Practice</span>
                   </button>
                 </div>
               </div>
@@ -227,6 +317,11 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
     questionStartRef.current = Date.now();
   };
 
+  const totalTopicQuestions = approvedBank.filter((q) => q.topicId === selectedTopicId).length;
+  const unseenTopicQuestions = approvedBank.filter(
+    (q) => q.topicId === selectedTopicId && !recentAttemptedIds.has(q.id)
+  ).length;
+
   return (
     <div className="space-y-6">
       {/* Header & Back */}
@@ -237,10 +332,12 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer mb-1"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>All 12 Topics</span>
+            <span>Back to Topics</span>
           </button>
           <h1 className="font-display text-2xl font-bold text-slate-900">{topic.title}</h1>
-          <p className="text-sm text-slate-600">{topic.summary}</p>
+          <p className="text-sm text-slate-600">
+            {topic.summary} ({unseenTopicQuestions} unseen of {totalTopicQuestions} verified questions)
+          </p>
         </div>
 
         {/* Segmented Tabs */}
@@ -273,7 +370,7 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Practice Questions
+            Random Practice
           </button>
         </div>
       </div>
@@ -316,7 +413,11 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
             </div>
             <div className="mt-5 flex items-center justify-between pt-4 border-t border-slate-100">
               <button
-                onClick={() => onAskAiAboutQuestion(`Explain the key formulas and shortcuts for ${topic.title} in simple English.`)}
+                onClick={() =>
+                  onAskAiAboutQuestion(
+                    `Explain the key formulas and shortcuts for ${topic.title} in simple English.`
+                  )
+                }
                 className="text-xs font-semibold text-violet-700 hover:underline cursor-pointer"
               >
                 Ask AI Tutor about {topic.shortTitle} formulas
@@ -365,31 +466,92 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
         </div>
       )}
 
-      {/* TAB 3: MODULE 5 QUESTION AND ANSWER SYSTEM */}
+      {/* TAB 3: RANDOM NON-REPEATING QUESTION AND ANSWER SYSTEM */}
       {activeTab === 'practice' && (
-        <div className="max-w-3xl mx-auto">
-          {sessionFinished ? (
+        <div className="max-w-3xl mx-auto space-y-4">
+          {/* Difficulty & Randomizer Bar */}
+          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+              {(['All', 'Beginner', 'Intermediate', 'Advanced'] as const).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => setDifficultyFilter(lvl)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+                    difficultyFilter === lvl
+                      ? 'bg-violet-600 text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {lvl === 'All' ? 'All Levels' : lvl}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => startPracticeSession(topic.id, difficultyFilter, false)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg cursor-pointer"
+            >
+              <Shuffle className="w-3.5 h-3.5" />
+              <span>Fresh Random Set</span>
+            </button>
+          </div>
+
+          {exhaustedUnseen || sessionQuestions.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-4">
+              <CheckCircle2 className="w-11 h-11 text-blue-600 mx-auto" />
+              <h2 className="font-display text-xl font-bold text-slate-900">
+                {totalTopicQuestions === 0
+                  ? `No questions available for ${topic.title} yet`
+                  : `You have practiced all unseen ${difficultyFilter === 'All' ? '' : difficultyFilter + ' '}questions in ${topic.title}!`}
+              </h2>
+              <p className="text-sm text-slate-600 max-w-lg mx-auto">
+                To prevent repeat questions, completed items are skipped automatically. You can reshuffle previously seen questions with randomized options, try another difficulty level, or generate a fresh AI draft.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                {totalTopicQuestions > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => startPracticeSession(topic.id, difficultyFilter, true)}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Practice Seen Questions (Shuffled)</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onNavigate('ai-question-gen', topic.id)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-violet-700 bg-violet-50 border border-violet-200 hover:bg-violet-100 rounded-lg cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Open AI Question Generator</span>
+                </button>
+              </div>
+            </div>
+          ) : sessionFinished ? (
             <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-5">
               <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
               <div>
                 <h2 className="font-display text-2xl font-bold text-slate-900">
-                  {topic.title} Practice Complete
+                  {topic.title} Practice Set Complete
                 </h2>
                 <p className="text-sm text-slate-600 mt-1">
                   You answered {sessionResults.correct} out of {sessionResults.total} questions correctly (
                   {sessionResults.total > 0
                     ? Math.round((sessionResults.correct / sessionResults.total) * 100)
                     : 0}
-                  %). No questions were repeated.
+                  %). Every question and option order was randomized without duplicates.
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 <button
-                  onClick={() => startPracticeSession(topic.id)}
+                  onClick={() => startPracticeSession(topic.id, difficultyFilter, false)}
                   className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer"
                 >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Practice Again</span>
+                  <Shuffle className="w-4 h-4" />
+                  <span>Generate Next New Set</span>
                 </button>
                 <button
                   onClick={() => setSelectedTopicId(null)}
@@ -401,7 +563,6 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
             </div>
           ) : currentQuestion ? (
             <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-6">
-              {/* Question Header */}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-slate-900 tabular-nums">
@@ -409,18 +570,18 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{currentQuestion.difficulty} Level</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono text-slate-400">{currentQuestion.id}</span>
                 </div>
                 <span className="font-mono tabular-nums">
                   Session Score: {sessionResults.correct}/{sessionResults.total}
                 </span>
               </div>
 
-              {/* Question Prompt */}
               <h2 className="font-display text-lg sm:text-xl font-semibold text-slate-900 leading-relaxed">
                 {currentQuestion.question}
               </h2>
 
-              {/* 4 Multiple-Choice Options */}
               <div className="space-y-3" role="radiogroup" aria-label="Answer options">
                 {currentQuestion.options.map((opt, idx) => {
                   const letter = String.fromCharCode(65 + idx);
@@ -465,7 +626,6 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
                 })}
               </div>
 
-              {/* Submit / Next Action */}
               {!submitted ? (
                 <div className="flex items-center justify-between pt-2">
                   <button
@@ -486,7 +646,6 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
                 </div>
               ) : (
                 <div className="space-y-4 pt-4 border-t border-slate-200">
-                  {/* Feedback Banner */}
                   <div
                     className={`p-4 rounded-lg border flex items-start gap-3 ${
                       selectedOption === currentQuestion.correctIndex
@@ -513,7 +672,6 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
                     </div>
                   </div>
 
-                  {/* Formula, Solution, Shortcut */}
                   <div className="grid grid-cols-1 gap-3 text-sm">
                     <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
                       <p className="text-xs font-semibold text-slate-500 mb-1">Formula Used</p>
@@ -560,7 +718,7 @@ export const TopicExplorer: React.FC<TopicExplorerProps> = ({
                     >
                       <span>
                         {currentIdx + 1 >= sessionQuestions.length
-                          ? 'Finish Topic Practice'
+                          ? 'Finish Practice Set'
                           : 'Next Question'}
                       </span>
                       <ArrowRight className="w-4 h-4" />

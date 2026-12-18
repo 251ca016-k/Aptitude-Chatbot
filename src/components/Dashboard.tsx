@@ -9,17 +9,27 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Flame,
+  GraduationCap,
   Mic,
+  Sparkles,
   Timer,
   TrendingUp,
   XCircle,
 } from 'lucide-react';
-import type { AppSection, StudentAnalytics, StudentProfile, TestResult } from '../types/aptitude';
+import { DEPARTMENT_MAP, DOMAIN_TOPIC_MAPPING } from '../../shared/departments';
+import { TOPIC_MAP } from '../data/topics';
+import type {
+  AppSection,
+  StudentAnalytics,
+  StudentProfile,
+  TestResult,
+} from '../types/aptitude';
 
 interface DashboardProps {
   profile: StudentProfile;
   analytics: StudentAnalytics;
   recentTests: TestResult[];
+  approvedBankCount: number;
   onNavigate: (section: AppSection, topicId?: string) => void;
 }
 
@@ -27,8 +37,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
   profile,
   analytics,
   recentTests,
+  approvedBankCount,
   onNavigate,
 }) => {
+  const department = DEPARTMENT_MAP[profile.departmentId] ?? DEPARTMENT_MAP['cs-it'];
+  const domainTopics =
+    DOMAIN_TOPIC_MAPPING[profile.preferredDomain] ?? department.topicIds;
+
   const readinessLabel =
     analytics.totalAttempted === 0
       ? 'Start Diagnostic'
@@ -43,16 +58,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* Personalised Welcome Banner */}
       <section className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
         <div className="space-y-2 max-w-2xl">
-          <p className="text-sm font-medium text-violet-700">
-            Welcome back, {profile.firstName} · {profile.targetCompany}
-          </p>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-violet-700">
+            <GraduationCap className="w-4 h-4 shrink-0" />
+            <span>
+              Welcome back, {profile.firstName} · {department.name} · Domain: {profile.preferredDomain}
+            </span>
+          </div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight [text-wrap:balance]">
-            Your aptitude dashboard &amp; placement command center
+            Your placement aptitude command center
           </h1>
           <p className="text-sm sm:text-base text-slate-600">
             {analytics.totalAttempted === 0
-              ? 'Take the 12-question Diagnostic Test first so we can map your strong and weak topics automatically.'
-              : `You have solved ${analytics.totalAttempted} questions with ${analytics.overallAccuracy}% accuracy. Keep your daily streak going!`}
+              ? `Explore ${approvedBankCount.toLocaleString()} verified questions tailored for ${department.name} or take a Diagnostic Test to map your strengths.`
+              : `You have solved ${analytics.totalAttempted} questions with ${analytics.overallAccuracy}% accuracy (${profile.targetCompany}). Keep your daily streak active!`}
           </p>
         </div>
 
@@ -86,7 +104,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* Primary KPI Grid (Module 2 metrics) */}
       <section aria-label="Key Performance Metrics">
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          {/* Placement Readiness */}
           <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
               <span>Placement Readiness</span>
@@ -109,7 +126,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          {/* Questions Attempted & Correct/Incorrect */}
           <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
               <span>Questions Attempted</span>
@@ -135,7 +151,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          {/* Average Test Score & Learning Progress */}
           <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
               <span>Average Test Score</span>
@@ -165,7 +180,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          {/* Daily Streak & Points */}
           <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
               <span>Daily Practice Streak</span>
@@ -192,9 +206,55 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </section>
 
+      {/* Relevant Categories for Student's Selected Department & Domain */}
+      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-slate-900">
+              Recommended Categories for {department.name} ({profile.preferredDomain})
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Curated learning modules based on your department and preferred placement domain. Change anytime in Profile.
+            </p>
+          </div>
+          <button
+            onClick={() => onNavigate('topics')}
+            className="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+          >
+            <span>Open Question Bank</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {domainTopics.slice(0, 8).map((topicId) => {
+            const topic = TOPIC_MAP[topicId];
+            if (!topic) return null;
+            const stat = analytics.topicStats.find((s) => s.topicId === topicId);
+            return (
+              <button
+                key={topicId}
+                type="button"
+                onClick={() => onNavigate('topics', topicId)}
+                className="text-left p-3.5 rounded-lg border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 transition-colors cursor-pointer flex flex-col justify-between gap-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-slate-900 truncate">
+                    {topic.shortTitle}
+                  </span>
+                  <span className="font-mono text-xs font-semibold text-blue-700 tabular-nums shrink-0">
+                    {stat && stat.attempted > 0 ? `${stat.accuracy}%` : 'Start'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 line-clamp-1">{topic.category}</p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Strong vs Weak Topics + AI Tools Strip */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Weak & Strong Topics Overview */}
         <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6">
           <div className="flex items-center justify-between gap-4 mb-5">
             <div>
@@ -202,7 +262,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 Strong &amp; Weak Topic Insights
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Automatically updated from your topic practice, diagnostic, and mock tests.
+                Automatically updated from your private topic practice, diagnostic, and mock tests.
               </p>
             </div>
             <button
@@ -226,13 +286,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 onClick={() => onNavigate('topics')}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer"
               >
-                <span>Browse 12 Topics</span>
+                <span>Browse Department Topics</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Strong Topics */}
               <div>
                 <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 mb-3">
                   <CheckCircle2 className="w-4 h-4" />
@@ -259,7 +318,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 )}
               </div>
 
-              {/* Weak Topics */}
               <div>
                 <div className="flex items-center gap-2 text-xs font-semibold text-red-600 mb-3">
                   <AlertTriangle className="w-4 h-4" />
@@ -301,7 +359,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               AI Study Companions
             </h2>
             <p className="text-xs text-slate-500 mt-0.5 mb-5">
-              Powered by Gemini AI for step-by-step clarity, voice doubts, and photo solving.
+              Powered by Gemini AI for step-by-step clarity, voice doubts, photo solving, and new questions.
             </p>
 
             <div className="space-y-3">
@@ -315,6 +373,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <p className="text-sm font-semibold text-slate-900">AI Learning Chatbot</p>
                     <p className="text-xs text-slate-500">
                       Easy, Formula &amp; Shortcut explanations
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+              </button>
+
+              <button
+                onClick={() => onNavigate('ai-question-gen')}
+                className="w-full text-left p-3.5 rounded-lg border border-slate-200 hover:border-violet-300 hover:bg-violet-50/40 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+              >
+                <div className="flex items-center gap-3">
+                  <Sparkles className="w-5 h-5 text-violet-600 shrink-0" />
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">AI Question Generator</p>
+                    <p className="text-xs text-slate-500">
+                      Generate fresh topic drafts for Admin verification
                     </p>
                   </div>
                 </div>

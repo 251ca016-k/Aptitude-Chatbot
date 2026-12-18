@@ -8,10 +8,13 @@ import {
   Timer,
   XCircle,
 } from 'lucide-react';
-import { QUESTION_BANK } from '../data/questions';
+import { DEPARTMENT_MAP, DOMAIN_TOPIC_MAPPING } from '../../shared/departments';
+import { selectRandomQuestions } from '../data/questions';
 import { TOPIC_MAP } from '../data/topics';
 import type {
-  AptitudeQuestion,
+  BankQuestion,
+  DepartmentId,
+  DifficultyLevel,
   QuestionAttempt,
   TestResult,
   TestReviewItem,
@@ -20,6 +23,10 @@ import type {
 } from '../types/aptitude';
 
 interface MockTestProps {
+  approvedBank: BankQuestion[];
+  recentAttemptedIds: Set<string>;
+  departmentId: DepartmentId;
+  preferredDomain: string;
   onCompleteMockTest: (
     result: Omit<TestResult, 'id' | 'timestamp'>,
     attempts: Omit<QuestionAttempt, 'id' | 'timestamp'>[]
@@ -32,24 +39,8 @@ interface MockPreset {
   questionCount: number;
   durationMinutes: number;
   description: string;
+  scope: 'domain' | 'department' | 'all';
 }
-
-const MOCK_PRESETS: MockPreset[] = [
-  {
-    id: 'sprint',
-    title: 'IT Placement Quick Sprint',
-    questionCount: 10,
-    durationMinutes: 10,
-    description: '10 mixed placement questions in 10 minutes — ideal for daily speed practice.',
-  },
-  {
-    id: 'standard',
-    title: 'Full IT Placement Mock Exam',
-    questionCount: 20,
-    durationMinutes: 20,
-    description: '20 placement-style questions across all topics in 20 minutes — simulates real company tests.',
-  },
-];
 
 function formatTimer(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -57,9 +48,17 @@ function formatTimer(seconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export const MockTest: React.FC<MockTestProps> = ({ onCompleteMockTest }) => {
+export const MockTest: React.FC<MockTestProps> = ({
+  approvedBank,
+  recentAttemptedIds,
+  departmentId,
+  preferredDomain,
+  onCompleteMockTest,
+}) => {
+  const department = DEPARTMENT_MAP[departmentId] ?? DEPARTMENT_MAP['cs-it'];
+  const [difficulty, setDifficulty] = useState<DifficultyLevel | 'All'>('All');
   const [activePreset, setActivePreset] = useState<MockPreset | null>(null);
-  const [questions, setQuestions] = useState<AptitudeQuestion[]>([]);
+  const [questions, setQuestions] = useState<BankQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -67,12 +66,39 @@ export const MockTest: React.FC<MockTestProps> = ({ onCompleteMockTest }) => {
     null
   );
 
+  const presets: MockPreset[] = [
+    {
+      id: 'domain-sprint',
+      title: `${preferredDomain} Quick Sprint`,
+      questionCount: 10,
+      durationMinutes: 10,
+      scope: 'domain',
+      description: `10 unseen randomised questions focused on ${preferredDomain} in 10 minutes.`,
+    },
+    {
+      id: 'department-full',
+      title: `${department.name} Placement Mock`,
+      questionCount: 20,
+      durationMinutes: 20,
+      scope: 'department',
+      description: `20 unseen non-repeating questions across ${department.name} syllabus in 20 minutes.`,
+    },
+    {
+      id: 'comprehensive',
+      title: 'Comprehensive All-Topic Mock Exam',
+      questionCount: 30,
+      durationMinutes: 30,
+      scope: 'all',
+      description: '30 mixed placement questions across all quantitative & reasoning categories.',
+    },
+  ];
+
   const finalizeTest = useCallback(() => {
     if (!activePreset || submittedResult) return;
 
     const totalSec = activePreset.durationMinutes * 60;
     const spentSec = Math.max(1, totalSec - secondsLeft);
-    const avgSecPerQ = Math.max(1, Math.round(spentSec / questions.length));
+    const avgSecPerQ = Math.max(1, Math.round(spentSec / Math.max(1, questions.length)));
 
     const review: TestReviewItem[] = [];
     const attempts: Omit<QuestionAttempt, 'id' | 'timestamp'>[] = [];
@@ -125,7 +151,7 @@ export const MockTest: React.FC<MockTestProps> = ({ onCompleteMockTest }) => {
     const topicBreakdown: TopicBreakdownItem[] = Array.from(breakdownMap.entries()).map(
       ([topicId, stats]) => ({
         topicId,
-        topicName: TOPIC_MAP[topicId].title,
+        topicName: TOPIC_MAP[topicId]?.title ?? topicId,
         attempted: stats.attempted,
         correct: stats.correct,
         accuracy: Math.round((stats.correct / stats.attempted) * 100),
@@ -134,7 +160,7 @@ export const MockTest: React.FC<MockTestProps> = ({ onCompleteMockTest }) => {
 
     const strongTopics = topicBreakdown.filter((t) => t.accuracy >= 75).map((t) => t.topicId);
     const weakTopics = topicBreakdown.filter((t) => t.accuracy < 60).map((t) => t.topicId);
-    const percentage = Math.round((score / questions.length) * 100);
+    const percentage = Math.round((score / Math.max(1, questions.length)) * 100);
 
     const result: Omit<TestResult, 'id' | 'timestamp'> = {
       type: 'mock',
@@ -166,9 +192,24 @@ export const MockTest: React.FC<MockTestProps> = ({ onCompleteMockTest }) => {
   }, [activePreset, secondsLeft, submittedResult, finalizeTest]);
 
   const startMockTest = (preset: MockPreset) => {
-    const shuffled = [...QUESTION_BANK].sort(() => Math.random() - 0.5).slice(0, preset.questionCount);
+    const topicIds =
+      preset.scope === 'domain'
+        ? DOMAIN_TOPIC_MAPPING[preferredDomain] ?? department.topicIds
+        : preset.scope === 'department'
+          ? department.topicIds
+          : undefined;
+
+    const picked = selectRandomQuestions({
+      bank: approvedBank,
+      topicIds,
+      difficulty,
+      count: preset.questionCount,
+      recentAttemptedIds,
+      allowFallbackToSeen: true,
+    });
+
     setActivePreset(preset);
-    setQuestions(shuffled);
+    setQuestions(picked.questions);
     setCurrentIdx(0);
     setAnswers({});
     setSecondsLeft(preset.durationMinutes * 60);
@@ -178,17 +219,39 @@ export const MockTest: React.FC<MockTestProps> = ({ onCompleteMockTest }) => {
   if (!activePreset) {
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-slate-900">
-            Timed Placement Mock Tests
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Practice under real IT placement countdown pressure with full question navigation and detailed post-test solutions.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold text-violet-700 mb-1">
+              {department.name} · {preferredDomain}
+            </p>
+            <h1 className="font-display text-2xl font-bold text-slate-900">
+              Timed Placement Mock Tests
+            </h1>
+            <p className="text-sm text-slate-600 mt-1">
+              Every student receives a unique randomised question combination with shuffled options, avoiding previously attempted questions.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg self-start">
+            {(['All', 'Beginner', 'Intermediate', 'Advanced'] as const).map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                onClick={() => setDifficulty(lvl)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+                  difficulty === lvl
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {lvl === 'All' ? 'Mixed Levels' : lvl}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {MOCK_PRESETS.map((preset) => (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {presets.map((preset) => (
             <div
               key={preset.id}
               className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between space-y-5"
@@ -197,7 +260,7 @@ export const MockTest: React.FC<MockTestProps> = ({ onCompleteMockTest }) => {
                 <div className="flex items-center gap-2 text-xs font-mono text-violet-700 font-semibold mb-2">
                   <Timer className="w-4 h-4" />
                   <span>
-                    {preset.questionCount} Questions · {preset.durationMinutes} Minutes
+                    {preset.questionCount} Questions · {preset.durationMinutes} Mins
                   </span>
                 </div>
                 <h2 className="font-display text-xl font-bold text-slate-900 mb-2">
@@ -210,7 +273,7 @@ export const MockTest: React.FC<MockTestProps> = ({ onCompleteMockTest }) => {
                 onClick={() => startMockTest(preset)}
                 className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-700 hover:to-violet-700 rounded-lg cursor-pointer"
               >
-                <span>Start Mock Test</span>
+                <span>Start Random Mock Test</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -247,7 +310,6 @@ export const MockTest: React.FC<MockTestProps> = ({ onCompleteMockTest }) => {
           </button>
         </section>
 
-        {/* Topic Breakdown */}
         <section className="bg-white border border-slate-200 rounded-xl p-6">
           <h2 className="font-display text-lg font-semibold text-slate-900 mb-4">
             Topic-Wise Score Breakdown
@@ -280,7 +342,6 @@ export const MockTest: React.FC<MockTestProps> = ({ onCompleteMockTest }) => {
           </div>
         </section>
 
-        {/* Explanations After Submission */}
         <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
           <h2 className="font-display text-lg font-semibold text-slate-900">
             Complete Answers &amp; Explanations
@@ -335,17 +396,18 @@ export const MockTest: React.FC<MockTestProps> = ({ onCompleteMockTest }) => {
   }
 
   const currentQuestion = questions[currentIdx];
+  if (!currentQuestion) return null;
+
   const answeredCount = Object.keys(answers).length;
   const lowTime = secondsLeft <= 60;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* Main Question Area */}
       <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
             <p className="text-xs font-semibold text-blue-700">
-              {TOPIC_MAP[currentQuestion.topicId].title} · {currentQuestion.difficulty}
+              {TOPIC_MAP[currentQuestion.topicId]?.title ?? currentQuestion.topicName} · {currentQuestion.difficulty}
             </p>
             <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
               Question {currentIdx + 1} of {questions.length}
@@ -439,7 +501,6 @@ export const MockTest: React.FC<MockTestProps> = ({ onCompleteMockTest }) => {
         </div>
       </div>
 
-      {/* Question Navigation Palette */}
       <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 space-y-5">
         <div>
           <h3 className="font-display text-base font-semibold text-slate-900">

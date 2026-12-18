@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -9,58 +9,100 @@ import {
   TrendingUp,
   XCircle,
 } from 'lucide-react';
-import { QUESTION_BANK } from '../data/questions';
+import { DEPARTMENT_MAP } from '../../shared/departments';
+import { selectRandomQuestions } from '../data/questions';
 import { APTITUDE_TOPICS, TOPIC_MAP } from '../data/topics';
 import type {
-  AptitudeQuestion,
+  BankQuestion,
+  DepartmentId,
   DifficultyLevel,
   QuestionAttempt,
   TopicId,
 } from '../types/aptitude';
 
 interface AdaptivePracticeProps {
+  approvedBank: BankQuestion[];
+  recentAttemptedIds: Set<string>;
+  departmentId: DepartmentId;
   onRecordAttempt: (attempt: Omit<QuestionAttempt, 'id' | 'timestamp'>) => void;
   onInvestigateMistake: (attempt: Omit<QuestionAttempt, 'id' | 'timestamp'>) => void;
 }
 
 const LEVELS: DifficultyLevel[] = ['Beginner', 'Intermediate', 'Advanced'];
 
-function pickAdaptiveQuestion(
-  targetLevel: DifficultyLevel,
-  seenIds: Set<string>,
-  preferredTopicId?: TopicId | 'all'
-): AptitudeQuestion {
-  const unseen = QUESTION_BANK.filter((q) => !seenIds.has(q.id));
-  const pool = unseen.length > 0 ? unseen : QUESTION_BANK;
+function pickAdaptiveQuestion(params: {
+  bank: BankQuestion[];
+  targetLevel: DifficultyLevel;
+  seenIds: Set<string>;
+  preferredTopicId: TopicId | 'all';
+  departmentTopicIds: TopicId[];
+}): BankQuestion {
+  const { bank, targetLevel, seenIds, preferredTopicId, departmentTopicIds } = params;
+  const scopedTopics =
+    preferredTopicId === 'all' ? departmentTopicIds : [preferredTopicId];
 
-  const byTopic =
-    preferredTopicId && preferredTopicId !== 'all'
-      ? pool.filter((q) => q.topicId === preferredTopicId)
-      : pool;
-  const scopedPool = byTopic.length > 0 ? byTopic : pool;
+  const exactRes = selectRandomQuestions({
+    bank,
+    topicIds: scopedTopics,
+    difficulty: targetLevel,
+    count: 1,
+    recentAttemptedIds: seenIds,
+    allowFallbackToSeen: false,
+  });
+  if (exactRes.questions[0]) return exactRes.questions[0];
 
-  const exactLevel = scopedPool.filter((q) => q.difficulty === targetLevel);
-  if (exactLevel.length > 0) {
-    return exactLevel[Math.floor(Math.random() * exactLevel.length)];
-  }
-  return scopedPool[Math.floor(Math.random() * scopedPool.length)];
+  const fallbackRes = selectRandomQuestions({
+    bank,
+    topicIds: scopedTopics,
+    difficulty: targetLevel,
+    count: 1,
+    recentAttemptedIds: seenIds,
+    allowFallbackToSeen: true,
+  });
+  if (fallbackRes.questions[0]) return fallbackRes.questions[0];
+
+  const anyRes = selectRandomQuestions({
+    bank,
+    difficulty: 'All',
+    count: 1,
+    recentAttemptedIds: seenIds,
+    allowFallbackToSeen: true,
+  });
+  return anyRes.questions[0];
 }
 
 export const AdaptivePractice: React.FC<AdaptivePracticeProps> = ({
+  approvedBank,
+  recentAttemptedIds,
+  departmentId,
   onRecordAttempt,
   onInvestigateMistake,
 }) => {
+  const department = DEPARTMENT_MAP[departmentId] ?? DEPARTMENT_MAP['cs-it'];
   const [selectedTopicFilter, setSelectedTopicFilter] = useState<TopicId | 'all'>('all');
   const [currentLevel, setCurrentLevel] = useState<DifficultyLevel>('Beginner');
-  const [seenIds, setSeenIds] = useState<Set<string>>(() => new Set());
-  const [currentQuestion, setCurrentQuestion] = useState<AptitudeQuestion>(() =>
-    pickAdaptiveQuestion('Beginner', new Set(), 'all')
+  const [sessionSeenIds, setSessionSeenIds] = useState<Set<string>>(() => new Set());
+
+  const combinedSeen = useMemo(() => {
+    const merged = new Set(recentAttemptedIds);
+    sessionSeenIds.forEach((id) => merged.add(id));
+    return merged;
+  }, [recentAttemptedIds, sessionSeenIds]);
+
+  const [currentQuestion, setCurrentQuestion] = useState<BankQuestion>(() =>
+    pickAdaptiveQuestion({
+      bank: approvedBank,
+      targetLevel: 'Beginner',
+      seenIds: recentAttemptedIds,
+      preferredTopicId: 'all',
+      departmentTopicIds: department.topicIds,
+    })
   );
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [elapsedLiveSec, setElapsedLiveSec] = useState(0);
   const [adaptationNote, setAdaptationNote] = useState<string>(
-    'Starting at Beginner level. Answer correctly to step up to Intermediate and Advanced!'
+    'Starting at Beginner level with unseen shuffled questions. Answer correctly to step up!'
   );
   const [stats, setStats] = useState({ attempted: 0, correct: 0, totalTimeSec: 0 });
   const [lastAttemptRecord, setLastAttemptRecord] = useState<Omit<
@@ -76,14 +118,23 @@ export const AdaptivePractice: React.FC<AdaptivePracticeProps> = ({
       setElapsedLiveSec(Math.round((Date.now() - qStartRef.current) / 1000));
     }, 1000);
     return () => clearInterval(timer);
-  }, [submitted, currentQuestion.id]);
+  }, [submitted, currentQuestion?.id]);
 
-  const resetSession = (newTopicFilter: TopicId | 'all', startLevel: DifficultyLevel = 'Beginner') => {
-    const emptySeen = new Set<string>();
-    const firstQ = pickAdaptiveQuestion(startLevel, emptySeen, newTopicFilter);
+  const resetSession = (
+    newTopicFilter: TopicId | 'all',
+    startLevel: DifficultyLevel = 'Beginner'
+  ) => {
+    const emptySession = new Set<string>();
+    const firstQ = pickAdaptiveQuestion({
+      bank: approvedBank,
+      targetLevel: startLevel,
+      seenIds: recentAttemptedIds,
+      preferredTopicId: newTopicFilter,
+      departmentTopicIds: department.topicIds,
+    });
     setSelectedTopicFilter(newTopicFilter);
     setCurrentLevel(startLevel);
-    setSeenIds(emptySeen);
+    setSessionSeenIds(emptySession);
     setCurrentQuestion(firstQ);
     setSelectedOption(null);
     setSubmitted(false);
@@ -92,14 +143,16 @@ export const AdaptivePractice: React.FC<AdaptivePracticeProps> = ({
     setLastAttemptRecord(null);
     setAdaptationNote(
       `Adaptive session reset at ${startLevel} level${
-        newTopicFilter === 'all' ? ' across all topics' : ` for ${TOPIC_MAP[newTopicFilter].title}`
+        newTopicFilter === 'all'
+          ? ` for ${department.name}`
+          : ` for ${TOPIC_MAP[newTopicFilter]?.title}`
       }.`
     );
     qStartRef.current = Date.now();
   };
 
   const handleSubmit = () => {
-    if (selectedOption === null || submitted) return;
+    if (selectedOption === null || submitted || !currentQuestion) return;
     const timeTaken = Math.max(1, Math.round((Date.now() - qStartRef.current) / 1000));
     const isCorrect = selectedOption === currentQuestion.correctIndex;
 
@@ -120,7 +173,7 @@ export const AdaptivePractice: React.FC<AdaptivePracticeProps> = ({
 
     setSubmitted(true);
     setLastAttemptRecord(record);
-    setSeenIds((prev) => new Set(prev).add(currentQuestion.id));
+    setSessionSeenIds((prev) => new Set(prev).add(currentQuestion.id));
     setStats((prev) => ({
       attempted: prev.attempted + 1,
       correct: prev.correct + (isCorrect ? 1 : 0),
@@ -130,7 +183,7 @@ export const AdaptivePractice: React.FC<AdaptivePracticeProps> = ({
   };
 
   const handleNext = () => {
-    if (!lastAttemptRecord) return;
+    if (!lastAttemptRecord || !currentQuestion) return;
     const wasCorrect = lastAttemptRecord.isCorrect;
 
     let nextLevel = currentLevel;
@@ -153,17 +206,23 @@ export const AdaptivePractice: React.FC<AdaptivePracticeProps> = ({
         selectedTopicFilter === 'all' ? currentQuestion.topicId : selectedTopicFilter;
       if (currentLevel === 'Advanced') {
         nextLevel = 'Intermediate';
-        note = `Serving an Intermediate ${TOPIC_MAP[preferredTopic].shortTitle} question to reinforce the concept.`;
+        note = `Serving an Intermediate ${TOPIC_MAP[preferredTopic]?.shortTitle} question to reinforce the concept.`;
       } else {
         nextLevel = 'Beginner';
-        note = `Serving an easier Beginner question in ${TOPIC_MAP[preferredTopic].shortTitle} to build confidence.`;
+        note = `Serving a Beginner question in ${TOPIC_MAP[preferredTopic]?.shortTitle} to build confidence.`;
       }
     }
 
-    const updatedSeen = new Set(seenIds);
+    const updatedSeen = new Set(combinedSeen);
     updatedSeen.add(currentQuestion.id);
 
-    const nextQ = pickAdaptiveQuestion(nextLevel, updatedSeen, preferredTopic);
+    const nextQ = pickAdaptiveQuestion({
+      bank: approvedBank,
+      targetLevel: nextLevel,
+      seenIds: updatedSeen,
+      preferredTopicId: preferredTopic,
+      departmentTopicIds: department.topicIds,
+    });
     setCurrentLevel(nextLevel);
     setCurrentQuestion(nextQ);
     setSelectedOption(null);
@@ -179,16 +238,17 @@ export const AdaptivePractice: React.FC<AdaptivePracticeProps> = ({
   const avgSpeed =
     stats.attempted > 0 ? Math.round(stats.totalTimeSec / stats.attempted) : 0;
 
+  if (!currentQuestion) return null;
+
   return (
     <div className="space-y-6">
-      {/* Adaptive Header & Controls */}
       <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900">
             Adaptive Practice Engine
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Questions dynamically scale up when you answer correctly and step down with guided explanations when you miss.
+            Random non-repeating questions dynamically scale difficulty up or down based on your answers.
           </p>
         </div>
 
@@ -199,7 +259,7 @@ export const AdaptivePractice: React.FC<AdaptivePracticeProps> = ({
             onChange={(e) => resetSession(e.target.value as TopicId | 'all', currentLevel)}
             className="px-3.5 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
           >
-            <option value="all">All 12 Topics (Mixed)</option>
+            <option value="all">{department.name} Topics (Mixed)</option>
             {APTITUDE_TOPICS.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.title}
@@ -226,7 +286,6 @@ export const AdaptivePractice: React.FC<AdaptivePracticeProps> = ({
         </div>
       </div>
 
-      {/* Live Metrics Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <p className="text-xs text-slate-500">Current Difficulty</p>
@@ -255,7 +314,6 @@ export const AdaptivePractice: React.FC<AdaptivePracticeProps> = ({
         </div>
       </div>
 
-      {/* Adaptation Notice */}
       <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5 text-sm text-blue-900">
           <TrendingUp className="w-4 h-4 text-blue-600 shrink-0" />
@@ -271,13 +329,14 @@ export const AdaptivePractice: React.FC<AdaptivePracticeProps> = ({
         </button>
       </div>
 
-      {/* Question Card */}
       <div className="max-w-3xl mx-auto bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-6">
         <div className="flex items-center justify-between text-xs text-slate-500 pb-3 border-b border-slate-100">
           <span className="font-semibold text-blue-700">
-            {TOPIC_MAP[currentQuestion.topicId].title} · {currentQuestion.difficulty}
+            {TOPIC_MAP[currentQuestion.topicId]?.title ?? currentQuestion.topicName} · {currentQuestion.difficulty}
           </span>
-          <span className="font-mono tabular-nums">Question #{stats.attempted + 1}</span>
+          <span className="font-mono tabular-nums">
+            Question #{stats.attempted + 1} · {currentQuestion.id}
+          </span>
         </div>
 
         <h2 className="font-display text-lg sm:text-xl font-semibold text-slate-900 leading-relaxed">
@@ -289,8 +348,7 @@ export const AdaptivePractice: React.FC<AdaptivePracticeProps> = ({
             const isSelected = selectedOption === idx;
             const isCorrectOpt = currentQuestion.correctIndex === idx;
 
-            let classes =
-              'border-slate-200 bg-white hover:border-blue-400 text-slate-800';
+            let classes = 'border-slate-200 bg-white hover:border-blue-400 text-slate-800';
             if (!submitted && isSelected) {
               classes = 'border-blue-600 bg-blue-50 text-blue-950 ring-1 ring-blue-600';
             } else if (submitted && isCorrectOpt) {

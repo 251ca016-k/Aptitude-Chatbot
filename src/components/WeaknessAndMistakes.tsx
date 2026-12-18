@@ -121,7 +121,7 @@ export const WeaknessDetectorView: React.FC<WeaknessDetectorViewProps> = ({
             Topic-Wise Performance Chart
           </h2>
           <span className="text-xs text-slate-500 tabular-nums">
-            {attemptedTopics.length} of 12 topics attempted
+            {attemptedTopics.length} of {analytics.topicStats.length} topics attempted
           </span>
         </div>
 
@@ -190,7 +190,8 @@ export const WeaknessDetectorView: React.FC<WeaknessDetectorViewProps> = ({
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
                   <strong>Common mistake to watch:</strong>{' '}
-                  {COMMON_MISTAKE_GUIDE[topic.topicId]}
+                  {COMMON_MISTAKE_GUIDE[topic.topicId] ??
+                    'Carefully check units, base values, and all given constraints before picking an option.'}
                 </p>
               </div>
             ))}

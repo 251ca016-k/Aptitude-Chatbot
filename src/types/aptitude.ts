@@ -1,18 +1,12 @@
-export type TopicId =
-  | 'percentage'
-  | 'profit-loss'
-  | 'probability'
-  | 'simple-interest'
-  | 'compound-interest'
-  | 'problems-on-ages'
-  | 'time-and-work'
-  | 'time-speed-distance'
-  | 'ratio-proportion'
-  | 'average'
-  | 'number-system'
-  | 'mixtures-allegations';
+import type { DepartmentId, TopicId } from '../../shared/departments';
+import type { BankQuestion } from '../../shared/questionBank';
+
+export type { BankQuestion, DepartmentId, TopicId };
 
 export type DifficultyLevel = 'Beginner' | 'Intermediate' | 'Advanced';
+
+export type QuestionSource = 'builtin' | 'admin' | 'ai';
+export type QuestionStatus = 'approved' | 'pending';
 
 export interface WorkedExample {
   problem: string;
@@ -25,6 +19,7 @@ export interface AptitudeTopic {
   id: TopicId;
   title: string;
   shortTitle: string;
+  category: 'Core Aptitude' | 'Domain Specific';
   summary: string;
   concepts: string[];
   formulas: { label: string; expression: string }[];
@@ -35,6 +30,7 @@ export interface AptitudeTopic {
 export interface AptitudeQuestion {
   id: string;
   topicId: TopicId;
+  topicName: string;
   difficulty: DifficultyLevel;
   question: string;
   options: [string, string, string, string];
@@ -42,6 +38,10 @@ export interface AptitudeQuestion {
   formula: string;
   solution: string;
   shortcut: string;
+  departmentIds?: DepartmentId[];
+  domainTag?: string;
+  source?: QuestionSource;
+  status?: QuestionStatus;
 }
 
 export interface QuestionAttempt {
@@ -99,7 +99,7 @@ export interface TestResult {
 
 export interface StudyTask {
   id: string;
-  day: number; // 1 to 7
+  day: number;
   dayLabel: string;
   title: string;
   topicId?: TopicId;
@@ -109,12 +109,17 @@ export interface StudyTask {
 }
 
 export interface StudentProfile {
+  id: string;
   firstName: string;
+  email: string;
+  role: 'student' | 'admin';
+  departmentId: DepartmentId;
+  preferredDomain: string;
   targetCompany: string;
   createdAt: string;
   points: number;
   streakDays: number;
-  lastActiveDate: string; // YYYY-MM-DD
+  lastActiveDate: string;
   unlockedBadges: string[];
   diagnosticCompleted: boolean;
   aiInteractionsCount: number;
@@ -163,9 +168,11 @@ export type AppSection =
   | 'ai-chatbot'
   | 'voice-assistant'
   | 'image-solver'
+  | 'ai-question-gen'
   | 'weakness-detector'
   | 'mistake-detective'
   | 'study-planner'
   | 'achievements'
   | 'readiness-report'
-  | 'profile-history';
+  | 'profile-history'
+  | 'admin-bank';

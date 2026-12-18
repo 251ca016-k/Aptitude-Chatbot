@@ -1,5 +1,7 @@
+import { DEPARTMENT_MAP } from '../../shared/departments';
 import { APTITUDE_TOPICS, TOPIC_MAP } from '../data/topics';
 import type {
+  DepartmentId,
   QuestionAttempt,
   StudentAnalytics,
   StudentProfile,
@@ -9,8 +11,6 @@ import type {
   TopicId,
   TopicPerformanceStat,
 } from '../types/aptitude';
-
-const STORAGE_KEY = 'aptitudeprep_ai_store_v1';
 
 export interface BadgeDefinition {
   id: string;
@@ -52,7 +52,7 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
   {
     id: 'mock-warrior',
     title: 'Placement Contender',
-    description: 'Completed a timed IT placement mock test.',
+    description: 'Completed a timed placement mock test.',
     milestone: '1 Mock Test Completed',
     pointsReward: 50,
   },
@@ -96,11 +96,20 @@ function getDateOffsetStr(daysAgo: number): string {
   return `${y}-${m}-${day}`;
 }
 
-export function generateStudyPlan(weakTopics: TopicId[]): StudyTask[] {
+export function generateStudyPlan(
+  weakTopics: TopicId[],
+  departmentId: DepartmentId = 'cs-it'
+): StudyTask[] {
+  const deptTopics = DEPARTMENT_MAP[departmentId]?.topicIds ?? [
+    'percentage',
+    'profit-loss',
+    'time-and-work',
+    'time-speed-distance',
+    'ratio-proportion',
+    'probability',
+  ];
   const prioritized: TopicId[] =
-    weakTopics.length > 0
-      ? [...weakTopics]
-      : ['percentage', 'profit-loss', 'time-and-work', 'time-speed-distance', 'ratio-proportion', 'probability'];
+    weakTopics.length > 0 ? [...weakTopics] : deptTopics.slice(0, 6);
 
   const pick = (idx: number): TopicId => prioritized[idx % prioritized.length];
   const topicTitle = (id: TopicId) => TOPIC_MAP[id]?.title ?? id;
@@ -139,7 +148,7 @@ export function generateStudyPlan(weakTopics: TopicId[]): StudyTask[] {
       id: 'day2-t2',
       day: 2,
       dayLabel: 'Day 2 · Core Speed',
-      title: `Analyze wrong attempts with Mistake Detective`,
+      title: 'Analyze wrong attempts with Mistake Detective',
       taskType: 'ai-review',
       completed: false,
     },
@@ -175,7 +184,7 @@ export function generateStudyPlan(weakTopics: TopicId[]): StudyTask[] {
       id: 'day4-t2',
       day: 4,
       dayLabel: 'Day 4 · Mid-Week Checkpoint',
-      title: `Take a 10-question Timed Placement Mock Test`,
+      title: 'Take a 10-question Timed Placement Mock Test',
       taskType: 'mock',
       completed: false,
     },
@@ -202,37 +211,11 @@ export function generateStudyPlan(weakTopics: TopicId[]): StudyTask[] {
       id: 'day7-t1',
       day: 7,
       dayLabel: 'Day 7 · Placement Simulation',
-      title: `Complete a Full Timed Placement Mock Test & review Readiness Report`,
+      title: 'Complete a Full Timed Placement Mock Test & review Readiness Report',
       taskType: 'mock',
       completed: false,
     },
   ];
-}
-
-export function loadStore(): StudentStore {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return { profile: null, attempts: [], testResults: [], studyPlan: [] };
-    }
-    const parsed = JSON.parse(raw) as Partial<StudentStore>;
-    return {
-      profile: parsed.profile ?? null,
-      attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
-      testResults: Array.isArray(parsed.testResults) ? parsed.testResults : [],
-      studyPlan: Array.isArray(parsed.studyPlan) ? parsed.studyPlan : [],
-    };
-  } catch {
-    return { profile: null, attempts: [], testResults: [], studyPlan: [] };
-  }
-}
-
-export function saveStore(store: StudentStore): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-  } catch {
-    // Ignore storage quota issues safely
-  }
 }
 
 export function updateStreakAndBadges(store: StudentStore): StudentStore {
@@ -285,7 +268,8 @@ export function updateStreakAndBadges(store: StudentStore): StudentStore {
 
 export function computeAnalytics(
   attempts: QuestionAttempt[],
-  testResults: TestResult[]
+  testResults: TestResult[],
+  relevantTopicIds?: TopicId[]
 ): StudentAnalytics {
   const totalAttempted = attempts.length;
   const totalCorrect = attempts.filter((a) => a.isCorrect).length;
@@ -344,15 +328,22 @@ export function computeAnalytics(
   const weakTopics = topicStats.filter((t) => t.status === 'Weak');
   const developingTopics = topicStats.filter((t) => t.status === 'Developing');
 
-  const coveredCount = topicStats.filter((t) => t.attempted > 0).length;
+  const scopeIds = relevantTopicIds && relevantTopicIds.length > 0
+    ? new Set(relevantTopicIds)
+    : null;
+  const scopedStats = scopeIds
+    ? topicStats.filter((t) => scopeIds.has(t.topicId))
+    : topicStats;
+  const totalScopedTopics = Math.max(1, scopedStats.length);
+  const coveredCount = scopedStats.filter((t) => t.attempted > 0).length;
+
   const learningProgressPct = Math.min(
     100,
-    Math.round((coveredCount / APTITUDE_TOPICS.length) * 60 + Math.min(totalAttempted, 40))
+    Math.round((coveredCount / totalScopedTopics) * 60 + Math.min(totalAttempted, 40))
   );
 
   // Placement Readiness Score (0-100)
-  // Weighted: 45% accuracy + 25% topic coverage + 15% speed score + 15% test consistency
-  const coverageScore = (coveredCount / APTITUDE_TOPICS.length) * 100;
+  const coverageScore = (coveredCount / totalScopedTopics) * 100;
   const speedScore =
     totalAttempted === 0
       ? 0

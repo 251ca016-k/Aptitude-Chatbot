@@ -27,6 +27,8 @@ import {
 
 interface AiChatbotViewProps {
   studentName: string;
+  departmentName?: string;
+  preferredDomain?: string;
   weakTopics: string[];
   initialPrompt?: string;
   onConsumeInitialPrompt?: () => void;
@@ -48,6 +50,8 @@ const QUICK_PROMPTS = [
 
 export const AiChatbotView: React.FC<AiChatbotViewProps> = ({
   studentName,
+  departmentName,
+  preferredDomain,
   weakTopics,
   initialPrompt,
   onConsumeInitialPrompt,
@@ -86,6 +90,8 @@ export const AiChatbotView: React.FC<AiChatbotViewProps> = ({
         mode,
         history: messages.slice(-6),
         studentName,
+        departmentName,
+        preferredDomain,
         weakTopics,
       });
       setMessages((prev) => [...prev, { role: 'model', text: res.reply }]);

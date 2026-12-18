@@ -1,10 +1,44 @@
-import type { AptitudeTopic } from '../types/aptitude';
+import type { AptitudeTopic, TopicId } from '../types/aptitude';
 
 export const APTITUDE_TOPICS: AptitudeTopic[] = [
+  {
+    id: 'number-system',
+    title: 'Number System',
+    shortTitle: 'Number System',
+    category: 'Core Aptitude',
+    summary: 'Tackle divisibility rules, HCF & LCM, remainders, unit digits, and prime factors.',
+    placementWeight: 'High',
+    concepts: [
+      'Divisibility by 3 or 9: Sum of digits is divisible by 3 or 9.',
+      'Divisibility by 11: Difference between sum of odd-place and even-place digits is 0 or multiple of 11.',
+      'For any two numbers a and b, Product(a, b) = HCF(a, b) × LCM(a, b).',
+      'Unit digits of powers repeat every 4 cycles (cyclicity of 4).',
+    ],
+    formulas: [
+      { label: 'HCF & LCM Identity', expression: 'a × b = HCF(a, b) × LCM(a, b)' },
+      { label: 'Division Algorithm', expression: 'Dividend = (Divisor × Quotient) + Remainder' },
+      { label: 'Sum of first n naturals', expression: 'n × (n + 1) / 2' },
+    ],
+    examples: [
+      {
+        problem: 'The HCF and LCM of two numbers are 12 and 144. If one number is 36, find the other.',
+        solution: 'Other number = (HCF × LCM) / First number = (12 × 144) / 36 = 144 / 3 = 48.',
+        shortcut: '36 / 12 = 3, so 144 / 3 = 48.',
+        answer: '48',
+      },
+      {
+        problem: 'Find the unit digit of 7^23.',
+        solution: 'Unit digits of 7^n cycle every 4: 7, 9, 3, 1. Remainder of 23 ÷ 4 is 3. Third in cycle is 3.',
+        shortcut: '23 mod 4 = 3 => 7^3 = 343 => unit digit is 3.',
+        answer: '3',
+      },
+    ],
+  },
   {
     id: 'percentage',
     title: 'Percentage',
     shortTitle: 'Percentage',
+    category: 'Core Aptitude',
     summary: 'Express quantities out of 100, calculate successive changes, and compare relative values fast.',
     placementWeight: 'High',
     concepts: [
@@ -38,6 +72,7 @@ export const APTITUDE_TOPICS: AptitudeTopic[] = [
     id: 'profit-loss',
     title: 'Profit and Loss',
     shortTitle: 'Profit & Loss',
+    category: 'Core Aptitude',
     summary: 'Master cost price, selling price, marked price, discounts, and dishonest dealer problems.',
     placementWeight: 'High',
     concepts: [
@@ -71,6 +106,7 @@ export const APTITUDE_TOPICS: AptitudeTopic[] = [
     id: 'probability',
     title: 'Probability',
     shortTitle: 'Probability',
+    category: 'Core Aptitude',
     summary: 'Compute outcomes for coins, dice, cards, and balls using combinations and complementary events.',
     placementWeight: 'High',
     concepts: [
@@ -104,6 +140,7 @@ export const APTITUDE_TOPICS: AptitudeTopic[] = [
     id: 'simple-interest',
     title: 'Simple Interest',
     shortTitle: 'Simple Interest',
+    category: 'Core Aptitude',
     summary: 'Calculate interest earned evenly every year on the original principal amount.',
     placementWeight: 'Medium',
     concepts: [
@@ -137,6 +174,7 @@ export const APTITUDE_TOPICS: AptitudeTopic[] = [
     id: 'compound-interest',
     title: 'Compound Interest',
     shortTitle: 'Compound Interest',
+    category: 'Core Aptitude',
     summary: 'Solve compounding growth, half-yearly rates, and CI minus SI difference questions.',
     placementWeight: 'High',
     concepts: [
@@ -170,6 +208,7 @@ export const APTITUDE_TOPICS: AptitudeTopic[] = [
     id: 'problems-on-ages',
     title: 'Problems on Ages',
     shortTitle: 'Ages',
+    category: 'Core Aptitude',
     summary: 'Translate past, present, and future age ratios into quick linear equations.',
     placementWeight: 'Medium',
     concepts: [
@@ -184,15 +223,15 @@ export const APTITUDE_TOPICS: AptitudeTopic[] = [
     ],
     examples: [
       {
-        problem: 'Present ages of A and B are in ratio 4:5. After 6 years, the ratio becomes 5:6. Find A\'s present age.',
+        problem: "Present ages of A and B are in ratio 4:5. After 6 years, the ratio becomes 5:6. Find A's present age.",
         solution: 'Let ages be 4x and 5x. (4x + 6)/(5x + 6) = 5/6 => 24x + 36 = 25x + 30 => x = 6. A = 4 × 6 = 24 years.',
         shortcut: 'Both ratios increase by 1 unit (4->5, 5->6) in 6 years. So 1 unit = 6 years. A = 4 × 6 = 24.',
         answer: '24 years',
       },
       {
-        problem: 'Father is 3 times as old as his son. After 12 years, he will be twice as old. Find son\'s present age.',
+        problem: "Father is 3 times as old as his son. After 12 years, he will be twice as old. Find son's present age.",
         solution: 'Let son = x, father = 3x. After 12 years: 3x + 12 = 2(x + 12) => 3x + 12 = 2x + 24 => x = 12 years.',
-        shortcut: 'Test options or equate difference: 3x - x = 2x; later 2:1 scaled by 2 gives 4:2 -> +1 unit = 12 yrs.',
+        shortcut: 'Difference stays constant: 3:1 vs 4:2 -> +1 unit = 12 yrs.',
         answer: '12 years',
       },
     ],
@@ -201,11 +240,12 @@ export const APTITUDE_TOPICS: AptitudeTopic[] = [
     id: 'time-and-work',
     title: 'Time and Work',
     shortTitle: 'Time & Work',
+    category: 'Core Aptitude',
     summary: 'Solve combined efficiency, pipes & cisterns, and man-days problems using LCM units.',
     placementWeight: 'High',
     concepts: [
       'Work rate (efficiency) and Time taken are inversely proportional.',
-      'If A finishes work in n days, A\'s 1-day work = 1/n.',
+      "If A finishes work in n days, A's 1-day work = 1/n.",
       'Using the LCM of days as "Total Work Units" avoids fractions and makes calculations super fast.',
     ],
     formulas: [
@@ -232,6 +272,7 @@ export const APTITUDE_TOPICS: AptitudeTopic[] = [
     id: 'time-speed-distance',
     title: 'Time, Speed and Distance',
     shortTitle: 'Speed & Distance',
+    category: 'Core Aptitude',
     summary: 'Handle unit conversions, relative speed, trains, boats, and average speed questions.',
     placementWeight: 'High',
     concepts: [
@@ -264,6 +305,7 @@ export const APTITUDE_TOPICS: AptitudeTopic[] = [
     id: 'ratio-proportion',
     title: 'Ratio and Proportion',
     shortTitle: 'Ratio & Proportion',
+    category: 'Core Aptitude',
     summary: 'Combine multi-part ratios, divide amounts proportionally, and solve partnership shares.',
     placementWeight: 'High',
     concepts: [
@@ -297,6 +339,7 @@ export const APTITUDE_TOPICS: AptitudeTopic[] = [
     id: 'average',
     title: 'Average',
     shortTitle: 'Average',
+    category: 'Core Aptitude',
     summary: 'Compute weighted averages, replacement effects, and consecutive number means instantly.',
     placementWeight: 'Medium',
     concepts: [
@@ -325,41 +368,10 @@ export const APTITUDE_TOPICS: AptitudeTopic[] = [
     ],
   },
   {
-    id: 'number-system',
-    title: 'Number System',
-    shortTitle: 'Number System',
-    summary: 'Tackle divisibility rules, HCF & LCM, remainders, unit digits, and prime factors.',
-    placementWeight: 'High',
-    concepts: [
-      'Divisibility by 3 or 9: Sum of digits is divisible by 3 or 9.',
-      'Divisibility by 11: Difference between sum of odd-place and even-place digits is 0 or multiple of 11.',
-      'For any two numbers a and b, Product(a, b) = HCF(a, b) × LCM(a, b).',
-      'Unit digits of powers repeat every 4 cycles (cyclicity of 4).',
-    ],
-    formulas: [
-      { label: 'HCF & LCM Identity', expression: 'a × b = HCF(a, b) × LCM(a, b)' },
-      { label: 'Division Algorithm', expression: 'Dividend = (Divisor × Quotient) + Remainder' },
-      { label: 'Sum of first n naturals', expression: 'n × (n + 1) / 2' },
-    ],
-    examples: [
-      {
-        problem: 'The HCF and LCM of two numbers are 12 and 144. If one number is 36, find the other.',
-        solution: 'Other number = (HCF × LCM) / First number = (12 × 144) / 36 = 144 / 3 = 48.',
-        shortcut: '36 / 12 = 3, so 144 / 3 = 48.',
-        answer: '48',
-      },
-      {
-        problem: 'Find the unit digit of 7^23.',
-        solution: 'Unit digits of 7^n cycle every 4: 7, 9, 3, 1. Remainder of 23 ÷ 4 is 3. Third in cycle is 3.',
-        shortcut: '23 mod 4 = 3 => 7^3 = 343 => unit digit is 3.',
-        answer: '3',
-      },
-    ],
-  },
-  {
     id: 'mixtures-allegations',
     title: 'Mixtures and Allegations',
     shortTitle: 'Mixtures',
+    category: 'Core Aptitude',
     summary: 'Apply the alligation cross rule to blend two concentrations, prices, or averages rapidly.',
     placementWeight: 'Medium',
     concepts: [
@@ -386,8 +398,267 @@ export const APTITUDE_TOPICS: AptitudeTopic[] = [
       },
     ],
   },
+  {
+    id: 'permutation-combination',
+    title: 'Permutation and Combination',
+    shortTitle: 'Perm. & Comb.',
+    category: 'Core Aptitude',
+    summary: 'Count arrangements (order matters) and selections (order does not matter) with factorials.',
+    placementWeight: 'High',
+    concepts: [
+      'Permutation (nPr) is used for arrangements where order matters (rankings, passwords, words).',
+      'Combination (nCr) is used for selections where order does NOT matter (committees, teams, handshakes).',
+      'When items are identical, divide by the factorial of repeated counts.',
+      'For circular arrangements of n distinct objects, use (n - 1)!.',
+    ],
+    formulas: [
+      { label: 'Permutation (nPr)', expression: 'n! / (n - r)!' },
+      { label: 'Combination (nCr)', expression: 'n! / (r! × (n - r)!)' },
+      { label: 'Handshakes / Pairs', expression: 'nC2 = n × (n - 1) / 2' },
+      { label: 'Circular Permutation', expression: '(n - 1)!' },
+    ],
+    examples: [
+      {
+        problem: 'In how many ways can a committee of 3 students be chosen from 7 students?',
+        solution: '7C3 = (7 × 6 × 5) / (3 × 2 × 1) = 35 ways.',
+        shortcut: 'Multiply 3 descending terms from 7 and divide by 3! = 6 -> 7 × 5 = 35.',
+        answer: '35 ways',
+      },
+      {
+        problem: 'How many 3-letter words (with or without meaning) can be formed from the letters of "CODE" without repetition?',
+        solution: '4 distinct letters taken 3 at a time: 4P3 = 4 × 3 × 2 = 24 words.',
+        shortcut: '4 choices × 3 choices × 2 choices = 24.',
+        answer: '24 words',
+      },
+    ],
+  },
+  {
+    id: 'data-interpretation',
+    title: 'Data Interpretation',
+    shortTitle: 'Data Interpretation',
+    category: 'Core Aptitude',
+    summary: 'Analyze tables, sales trends, growth percentages, pie degrees, and averages accurately.',
+    placementWeight: 'High',
+    concepts: [
+      'Data Interpretation combines Percentage, Ratio, and Average using structured datasets.',
+      'A full pie chart represents 360° = 100%, so 1% equals 3.6° and 10% equals 36°.',
+      'Read units carefully (thousands, lakhs, percentages) before computing ratios.',
+    ],
+    formulas: [
+      { label: 'Pie Chart Degree', expression: 'Angle = (Category Value / Total Value) × 360°' },
+      { label: 'Percentage Share', expression: '(Part / Total) × 100' },
+      { label: 'Annual Growth %', expression: '((Current - Previous) / Previous) × 100' },
+    ],
+    examples: [
+      {
+        problem: 'A company spends 25% of its budget on R&D. What central angle does R&D occupy in a pie chart?',
+        solution: 'Angle = 25% of 360° = (25 / 100) × 360° = 90°.',
+        shortcut: '1% = 3.6°, so 25 × 3.6 = 90°.',
+        answer: '90°',
+      },
+      {
+        problem: 'Sales grew from 240 units in Q1 to 300 units in Q2. Find the percentage growth.',
+        solution: 'Growth = ((300 - 240) / 240) × 100 = (60 / 240) × 100 = 25%.',
+        shortcut: '60 / 240 = 1/4 = 25%.',
+        answer: '25%',
+      },
+    ],
+  },
+  {
+    id: 'logical-reasoning',
+    title: 'Logical Reasoning',
+    shortTitle: 'Logical Reasoning',
+    category: 'Domain Specific',
+    summary: 'Solve number series, coding-decoding, blood relations, direction sense, and syllogisms.',
+    placementWeight: 'High',
+    concepts: [
+      'In number series, check first differences, second differences, squares/cubes, and alternating patterns.',
+      'For direction sense, track North/South and East/West displacements independently and apply Pythagoras theorem.',
+      'For coding-decoding, know alphabetical positions (A=1 to Z=26; EJOTY = 5, 10, 15, 20, 25).',
+    ],
+    formulas: [
+      { label: 'EJOTY Anchor', expression: 'E=5, J=10, O=15, T=20, Y=25' },
+      { label: 'Opposite Letter Pair', expression: 'Sum of positions = 27 (e.g., A=1, Z=26)' },
+      { label: 'Shortest Distance', expression: '√(Horizontal^2 + Vertical^2)' },
+    ],
+    examples: [
+      {
+        problem: 'Find the next number in the series: 3, 7, 13, 21, 31, ?',
+        solution: 'Differences are +4, +6, +8, +10. Next difference is +12. So 31 + 12 = 43.',
+        shortcut: 'Consecutive even increments (+4, +6, +8, +10, +12) -> 43.',
+        answer: '43',
+      },
+      {
+        problem: 'A person walks 6 km East, then turns North and walks 8 km. How far is he from the start?',
+        solution: 'Distance = √(6^2 + 8^2) = √(36 + 64) = √100 = 10 km.',
+        shortcut: '6-8-10 Pythagorean triple -> 10 km.',
+        answer: '10 km',
+      },
+    ],
+  },
+  {
+    id: 'cs-programming-tech',
+    title: 'Programming, DBMS, OS & Networks',
+    shortTitle: 'CS & IT Core',
+    category: 'Domain Specific',
+    summary: 'Core technical MCQs on Programming Basics, Time Complexity, DBMS, Operating Systems, and Computer Networks.',
+    placementWeight: 'High',
+    concepts: [
+      'Stack follows LIFO (Last-In First-Out); Queue follows FIFO (First-In First-Out).',
+      'Binary search requires a sorted array and runs in O(log n) worst-case time.',
+      'ACID properties in DBMS: Atomicity, Consistency, Isolation, Durability.',
+      'TCP is connection-oriented and reliable; UDP is connectionless and low-latency.',
+    ],
+    formulas: [
+      { label: 'Binary Search Complexity', expression: 'Time = O(log2 n)' },
+      { label: 'OSI Model Layers', expression: '7 Layers: Physical to Application' },
+      { label: 'Normal Forms', expression: '1NF (Atomic) -> 2NF (No Partial) -> 3NF (No Transitive)' },
+    ],
+    examples: [
+      {
+        problem: 'Which SQL clause is used to filter grouped aggregate results?',
+        solution: 'WHERE filters individual rows before grouping, whereas HAVING filters groups created by GROUP BY.',
+        shortcut: 'GROUP BY pairs with HAVING.',
+        answer: 'HAVING',
+      },
+      {
+        problem: 'What is the time complexity of searching an element in a balanced Binary Search Tree of n nodes?',
+        solution: 'At each comparison, half of the remaining tree is eliminated, giving O(log n) average/balanced time.',
+        shortcut: 'Balanced BST height = log2(n) -> O(log n).',
+        answer: 'O(log n)',
+      },
+    ],
+  },
+  {
+    id: 'commerce-accounting-finance',
+    title: 'Accounting, Finance & Banking',
+    shortTitle: 'Accounting & Finance',
+    category: 'Domain Specific',
+    summary: 'Master balance sheet equations, ratios, banking terms, economics basics, and business statistics.',
+    placementWeight: 'High',
+    concepts: [
+      'Fundamental Accounting Equation: Assets = Liabilities + Equity.',
+      'Current Ratio = Current Assets / Current Liabilities (ideal benchmark is typically 2:1).',
+      'Repo Rate is the rate at which the central bank lends short-term money to commercial banks.',
+      'Law of Demand: Price and quantity demanded move inversely (ceteris paribus).',
+    ],
+    formulas: [
+      { label: 'Accounting Identity', expression: 'Assets = Liabilities + Owner Equity' },
+      { label: 'Current Ratio', expression: 'Current Assets / Current Liabilities' },
+      { label: 'Gross Profit', expression: 'Net Sales - Cost of Goods Sold (COGS)' },
+    ],
+    examples: [
+      {
+        problem: 'If Assets = ₹5,00,000 and Liabilities = ₹2,20,000, find Owner Equity.',
+        solution: 'Equity = Assets - Liabilities = 5,00,000 - 2,20,000 = ₹2,80,000.',
+        shortcut: 'Assets - Liabilities = Equity -> ₹2,80,000.',
+        answer: '₹2,80,000',
+      },
+      {
+        problem: 'A firm has Current Assets ₹3,00,000 and Current Liabilities ₹1,50,000. Find Current Ratio.',
+        solution: 'Current Ratio = 3,00,000 / 1,50,000 = 2 : 1.',
+        shortcut: '300 / 150 = 2 -> 2:1.',
+        answer: '2:1',
+      },
+    ],
+  },
+  {
+    id: 'engineering-tech-basics',
+    title: 'Engineering Math, Mech, Elec & Physics',
+    shortTitle: 'Engineering Core',
+    category: 'Domain Specific',
+    summary: 'Essential Engineering Mathematics, Ohm\'s law, thermodynamics basics, and physics fundamentals.',
+    placementWeight: 'High',
+    concepts: [
+      "Ohm's Law relates Voltage (V), Current (I), and Resistance (R): V = I × R.",
+      'Power dissipated in a resistor: P = V × I = I^2 × R = V^2 / R.',
+      'First Law of Thermodynamics expresses conservation of energy: ΔU = Q - W.',
+      'Determinant of a 2×2 matrix [[a,b],[c,d]] is (ad - bc).',
+    ],
+    formulas: [
+      { label: "Ohm's Law", expression: 'V = I × R | P = V × I' },
+      { label: 'Kinetic Energy', expression: 'KE = (1 / 2) × m × v^2' },
+      { label: 'Series vs Parallel R', expression: 'Series: R1 + R2 | Parallel: (R1 × R2) / (R1 + R2)' },
+    ],
+    examples: [
+      {
+        problem: 'Two resistors of 6 Ω and 3 Ω are connected in parallel. Find equivalent resistance.',
+        solution: 'R_eq = (6 × 3) / (6 + 3) = 18 / 9 = 2 Ω.',
+        shortcut: 'Product / Sum = 18 / 9 = 2 Ω.',
+        answer: '2 Ω',
+      },
+      {
+        problem: 'Find the kinetic energy of a 4 kg object moving at 5 m/s.',
+        solution: 'KE = 0.5 × 4 × 5^2 = 2 × 25 = 50 Joules.',
+        shortcut: '0.5 × 4 × 25 = 50 J.',
+        answer: '50 J',
+      },
+    ],
+  },
+  {
+    id: 'verbal-communication',
+    title: 'Verbal Ability & English Communication',
+    shortTitle: 'Verbal & English',
+    category: 'Domain Specific',
+    summary: 'Sharpen grammar, subject-verb agreement, synonyms, sentence correction, and communication skills.',
+    placementWeight: 'High',
+    concepts: [
+      'Subject-Verb Agreement: Collective nouns and indefinite pronouns like "each", "everyone", "neither" take singular verbs.',
+      'Use "fewer" for countable nouns and "less" for uncountable quantities.',
+      'Active voice is clearer and preferred in professional emails and resumes.',
+    ],
+    formulas: [
+      { label: 'Neither/Nor Rule', expression: 'Verb agrees with the nearest subject' },
+      { label: 'Each / Everyone', expression: 'Always takes a singular verb (is / has)' },
+    ],
+    examples: [
+      {
+        problem: 'Choose the correct verb: "Neither the manager nor the employees ___ ready for the audit."',
+        solution: 'With "neither...nor", the verb agrees with the nearer subject ("employees", plural), so use "were".',
+        shortcut: 'Look at the subject right before the verb: "employees" -> plural ("were").',
+        answer: 'were',
+      },
+      {
+        problem: 'Select the synonym for "PRAGMATIC":',
+        solution: '"Pragmatic" means dealing with things sensibly and realistically, i.e., "Practical".',
+        shortcut: 'Pragmatic = Practical.',
+        answer: 'Practical',
+      },
+    ],
+  },
+  {
+    id: 'business-general-awareness',
+    title: 'Business Awareness, GK & Interview Prep',
+    shortTitle: 'Business & Interview',
+    category: 'Domain Specific',
+    summary: 'Prepare for HR interviews, business terminology, general knowledge, and workplace situational judgement.',
+    placementWeight: 'Medium',
+    concepts: [
+      'Use the STAR method (Situation, Task, Action, Result) to structure behavioral interview answers.',
+      'KPI stands for Key Performance Indicator; ROI stands for Return on Investment.',
+      'IPO (Initial Public Offering) is when a private company sells shares to the public for the first time.',
+    ],
+    formulas: [
+      { label: 'STAR Framework', expression: 'Situation -> Task -> Action -> Result' },
+      { label: 'ROI Formula', expression: '((Net Profit / Cost of Investment) × 100)%' },
+    ],
+    examples: [
+      {
+        problem: 'What does "STAR" stand for in behavioral interviews?',
+        solution: 'STAR stands for Situation, Task, Action, and Result — a structured way to answer teamwork and leadership questions.',
+        shortcut: 'Situation-Task-Action-Result.',
+        answer: 'Situation, Task, Action, Result',
+      },
+      {
+        problem: 'Which metric measures net profit relative to investment cost?',
+        solution: 'ROI (Return on Investment) measures profitability compared to cost.',
+        shortcut: 'Return On Investment = ROI.',
+        answer: 'ROI',
+      },
+    ],
+  },
 ];
 
 export const TOPIC_MAP = Object.fromEntries(
   APTITUDE_TOPICS.map((t) => [t.id, t])
-) as Record<AptitudeTopic['id'], AptitudeTopic>;
+) as Record<TopicId, AptitudeTopic>;

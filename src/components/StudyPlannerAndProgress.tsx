@@ -9,15 +9,18 @@ import {
   Flame,
   History,
   Loader2,
+  LogOut,
   RefreshCw,
   Sparkles,
   Trash2,
   Trophy,
   User,
 } from 'lucide-react';
+import { DEPARTMENTS, DEPARTMENT_MAP } from '../../shared/departments';
 import { TOPIC_MAP } from '../data/topics';
 import type {
   AppSection,
+  DepartmentId,
   QuestionAttempt,
   StudentAnalytics,
   StudentProfile,
@@ -357,13 +360,13 @@ export const ReadinessReportView: React.FC<ReadinessReportViewProps> = ({
       <section className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2 max-w-2xl">
           <p className="text-xs font-semibold text-violet-700">
-            Placement Readiness Assessment · {profile.targetCompany}
+            Placement Readiness Assessment · {DEPARTMENT_MAP[profile.departmentId]?.name} · {profile.preferredDomain}
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
             Readiness Score: {analytics.placementReadinessScore} / 100
           </h1>
           <p className="text-sm text-slate-600">
-            Calculated from your overall test accuracy (45%), 12-topic coverage (25%), solving speed (15%), and mock test performance (15%).
+            Calculated from your overall test accuracy (45%), department syllabus coverage (25%), solving speed (15%), and mock test performance (15%).
           </p>
         </div>
 
@@ -435,10 +438,10 @@ export const ReadinessReportView: React.FC<ReadinessReportViewProps> = ({
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <p className="text-xs text-slate-500">Topic Coverage</p>
           <p className="font-display text-2xl font-bold text-slate-900 mt-1 tabular-nums">
-            {analytics.topicStats.filter((t) => t.attempted > 0).length} / 12
+            {analytics.topicStats.filter((t) => t.attempted > 0).length} / {analytics.topicStats.length}
           </p>
           <p className="text-xs text-slate-500 mt-1">
-            Aim for 100% syllabus coverage before campus drives
+            Aim for strong coverage across your department tracks
           </p>
         </div>
       </div>
@@ -531,8 +534,14 @@ interface ProfileHistoryViewProps {
   analytics: StudentAnalytics;
   testResults: TestResult[];
   attempts: QuestionAttempt[];
-  onUpdateProfile: (firstName: string, targetCompany: string) => void;
+  onUpdateProfile: (
+    firstName: string,
+    departmentId: DepartmentId,
+    preferredDomain: string,
+    targetCompany: string
+  ) => void;
   onResetAllData: () => void;
+  onSignOut: () => void;
   onNavigate: (section: AppSection) => void;
 }
 
@@ -543,18 +552,23 @@ export const ProfileHistoryView: React.FC<ProfileHistoryViewProps> = ({
   attempts,
   onUpdateProfile,
   onResetAllData,
+  onSignOut,
   onNavigate,
 }) => {
   const [nameInput, setNameInput] = useState(profile.firstName);
+  const [deptInput, setDeptInput] = useState<DepartmentId>(profile.departmentId);
+  const [domainInput, setDomainInput] = useState(profile.preferredDomain);
   const [companyInput, setCompanyInput] = useState(profile.targetCompany);
   const [savedNotice, setSavedNotice] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [expandedTestId, setExpandedTestId] = useState<string | null>(null);
 
+  const selectedDeptObj = DEPARTMENT_MAP[deptInput] ?? DEPARTMENT_MAP['cs-it'];
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nameInput.trim()) return;
-    onUpdateProfile(nameInput.trim(), companyInput);
+    onUpdateProfile(nameInput.trim(), deptInput, domainInput, companyInput);
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2500);
   };
@@ -573,23 +587,33 @@ export const ProfileHistoryView: React.FC<ProfileHistoryViewProps> = ({
                 {profile.firstName}&apos;s Profile &amp; Test History
               </h1>
               <p className="text-xs text-slate-500">
-                Active since {new Date(profile.createdAt).toLocaleDateString()} · {profile.points} pts ·{' '}
+                {profile.email} · {DEPARTMENT_MAP[profile.departmentId]?.name} · {profile.points} pts ·{' '}
                 {analytics.totalAttempted} questions solved
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('topics')}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer self-start sm:self-center"
-          >
-            <span>Continue Learning</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-2 self-start sm:self-center">
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('topics')}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer"
+            >
+              <span>Continue Learning</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
-        <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-slate-100">
+        <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-slate-100">
           <div>
             <label htmlFor="profile-name" className="block text-xs font-medium text-slate-600 mb-1">
               First Name
@@ -603,6 +627,44 @@ export const ProfileHistoryView: React.FC<ProfileHistoryViewProps> = ({
             />
           </div>
           <div>
+            <label htmlFor="profile-dept" className="block text-xs font-medium text-slate-600 mb-1">
+              College Department
+            </label>
+            <select
+              id="profile-dept"
+              value={deptInput}
+              onChange={(e) => {
+                const nextId = e.target.value as DepartmentId;
+                setDeptInput(nextId);
+                setDomainInput(DEPARTMENT_MAP[nextId].domains[0]);
+              }}
+              className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              {DEPARTMENTS.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="profile-domain" className="block text-xs font-medium text-slate-600 mb-1">
+              Preferred Domain
+            </label>
+            <select
+              id="profile-domain"
+              value={domainInput}
+              onChange={(e) => setDomainInput(e.target.value)}
+              className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              {selectedDeptObj.domains.map((dom) => (
+                <option key={dom} value={dom}>
+                  {dom}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
             <label htmlFor="profile-company" className="block text-xs font-medium text-slate-600 mb-1">
               Target Placement Track
             </label>
@@ -612,21 +674,22 @@ export const ProfileHistoryView: React.FC<ProfileHistoryViewProps> = ({
               onChange={(e) => setCompanyInput(e.target.value)}
               className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
             >
-              <option value="IT Placement General">IT Placement General</option>
+              <option value="Campus Placement General">Campus Placement General</option>
               <option value="TCS / Infosys / Wipro">TCS / Infosys / Wipro</option>
               <option value="Accenture / Cognizant / Capgemini">Accenture / Cognizant / Capgemini</option>
               <option value="Product & Cloud Companies">Product &amp; Cloud Companies</option>
+              <option value="Banking / Finance / Analytics">Banking / Finance / Analytics</option>
             </select>
           </div>
-          <div className="flex items-end gap-3">
+          <div className="sm:col-span-2 lg:col-span-4 flex items-center gap-3">
             <button
               type="submit"
               className="px-4 py-2 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg cursor-pointer"
             >
-              Save Profile
+              Save Profile &amp; Department
             </button>
             {savedNotice && (
-              <span className="text-xs font-medium text-emerald-700 inline-flex items-center gap-1 pb-2">
+              <span className="text-xs font-medium text-emerald-700 inline-flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Saved
               </span>
