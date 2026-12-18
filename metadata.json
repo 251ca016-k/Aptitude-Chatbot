@@ -1,0 +1,6 @@
+{
+  "name": "AptitudePrep AI",
+  "description": "AI-powered Aptitude Learning and IT Placement Preparation platform with personalised practice, diagnostic tests, timed mock exams, and Gemini AI tutoring.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
